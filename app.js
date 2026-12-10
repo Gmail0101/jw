@@ -35,7 +35,7 @@ const isSuperAdmin = () => currentProfile?.role === "admin";
 const canManageMembers = () => ["admin","manager"].includes(currentProfile?.role);
 const canManageSchedules = () => ["admin","manager"].includes(currentProfile?.role);
 const canManagePeopleRecords = () => ["admin","manager"].includes(currentProfile?.role);
-const canUsePeopleMenu = () => !!currentProfile && (currentProfile.role === "admin" || currentProfile.approval_status === "approved");
+const canUsePeopleMenu = () => !!currentProfile && (["admin", "manager"].includes(currentProfile.role) || currentProfile.approval_status === "approved");
 
 const $ = id => document.getElementById(id);
 
@@ -193,7 +193,7 @@ async function loadProfile(){
   if($("sidebarReportBtn")) $("sidebarReportBtn").classList.toggle("hidden",!isSuperAdmin());
   if($("sidebarNoticeBtn")) $("sidebarNoticeBtn").classList.toggle("hidden",data.role!=="admin" && data.approval_status!=="approved");
   if($("noticeForm")) $("noticeForm").classList.toggle("hidden",!(data.role==="admin" || data.role==="manager"));
-  if($("sidebarPeopleBtn")) $("sidebarPeopleBtn").classList.toggle("hidden",!(data.role==="admin" || data.approval_status==="approved"));
+  if($("sidebarPeopleBtn")) $("sidebarPeopleBtn").classList.toggle("hidden",!(data.role==="admin" || data.role==="manager" || data.approval_status==="approved"));
 }
 
 async function loadMembers(){
@@ -332,7 +332,7 @@ function renderPeople(){
   $("peoplePagination").innerHTML=renderPager(peoplePage,pages,rows.length,'people');
 }
 function openPersonModal(record=null){
-  if(!canUsePeopleMenu()){alert("승인된 회원만 해당 메뉴를 이용할 수 있습니다.");return}
+  if(!canUsePeopleMenu()){alert("승인된 회원 또는 관리자만 해당 메뉴를 이용할 수 있습니다.");return}
   if(record && !canManagePeopleRecords() && String(record.created_by)!==String(currentUser?.id)){alert("본인이 등록한 정보만 수정할 수 있습니다.");return}
   $("personForm").reset();$("personId").value=record?.id||"";
   $("personType").value=record?.event_type||"신규입차자";$("personName").value=record?.name||"";$("personShift").value=record?.shift_type||"주간";
@@ -930,7 +930,7 @@ function setWorkspaceView(view){
     if(!currentProfile || (currentProfile.role!=="admin" && currentProfile.approval_status!=="approved")){alert("승인된 회원만 공지사항을 확인할 수 있습니다.");setWorkspaceView("calendar");return;}
     $("memberAdminCard").classList.add("hidden");$("peopleAdminCard").classList.add("hidden");$("auditAdminCard").classList.add("hidden");$("searchAdminCard").classList.add("hidden");$("monthlyReportCard").classList.add("hidden");$("noticeAdminCard").classList.remove("hidden");loadNotices();
   } else if(view==="people"){
-    if(!canUsePeopleMenu()){alert("승인된 회원만 해당 메뉴를 이용할 수 있습니다.");setWorkspaceView("calendar");return;}
+    if(!canUsePeopleMenu()){alert("승인된 회원 또는 관리자만 해당 메뉴를 이용할 수 있습니다.");setWorkspaceView("calendar");return;}
     $("memberAdminCard").classList.add("hidden");$("peopleAdminCard").classList.remove("hidden");$("auditAdminCard").classList.add("hidden");$("noticeAdminCard").classList.add("hidden");$("searchAdminCard").classList.add("hidden");$("monthlyReportCard").classList.add("hidden");loadPeople();
   } else if(view==="search"){
     if(!currentProfile || (currentProfile.role!=="admin" && currentProfile.approval_status!=="approved")){alert("승인된 회원만 일정을 검색할 수 있습니다.");setWorkspaceView("calendar");return;}
