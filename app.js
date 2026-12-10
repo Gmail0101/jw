@@ -34,6 +34,8 @@ const CUSTOM_REGION_VALUE = "__custom__";
 const isSuperAdmin = () => currentProfile?.role === "admin";
 const canManageMembers = () => ["admin","manager"].includes(currentProfile?.role);
 const canManageSchedules = () => ["admin","manager"].includes(currentProfile?.role);
+const canManagePeopleRecords = () => ["admin","manager"].includes(currentProfile?.role);
+const canUsePeopleMenu = () => !!currentProfile && (currentProfile.role === "admin" || currentProfile.approval_status === "approved");
 
 const $ = id => document.getElementById(id);
 
@@ -190,8 +192,8 @@ async function loadProfile(){
   if($("sidebarAuditBtn")) $("sidebarAuditBtn").classList.toggle("hidden",!isSuperAdmin());
   if($("sidebarReportBtn")) $("sidebarReportBtn").classList.toggle("hidden",!isSuperAdmin());
   if($("sidebarNoticeBtn")) $("sidebarNoticeBtn").classList.toggle("hidden",data.role!=="admin" && data.approval_status!=="approved");
-  if($("noticeForm")) $("noticeForm").classList.toggle("hidden",!isSuperAdmin());
-  if($("sidebarPeopleBtn")) $("sidebarPeopleBtn").classList.toggle("hidden",data.role==="manager" || (data.role!=="admin" && data.approval_status!=="approved"));
+  if($("noticeForm")) $("noticeForm").classList.toggle("hidden",!(data.role==="admin" || data.role==="manager"));
+  if($("sidebarPeopleBtn")) $("sidebarPeopleBtn").classList.toggle("hidden",!(data.role==="admin" || data.approval_status==="approved"));
 }
 
 async function loadMembers(){
@@ -308,7 +310,7 @@ function fillRegionSelect(select, includeAll=false){
   if([...select.options].some(o=>o.value===old))select.value=old;
 }
 async function loadPeople(){
-  if(!currentProfile || currentProfile.role==="manager" || (currentProfile.role!=="admin" && currentProfile.approval_status!=="approved"))return;
+  if(!canUsePeopleMenu())return;
   const {data,error}=await db.from("personnel_events").select("*").order("event_date",{ascending:true});
   if(error){console.error(error);alert("신규입차자/퇴사 정보를 불러오지 못했습니다. personnel_events 테이블 SQL을 실행했는지 확인해주세요.\n"+error.message);return}
   peopleRecords=data||[]; renderPeople(); updateSummary(); renderCalendar(); renderScheduleList();updateOverview();updateOpsDashboard();
@@ -326,12 +328,12 @@ function renderPeople(){
   const pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE));peoplePage=Math.min(Math.max(1,peoplePage),pages);
   const visibleRows=rows.slice((peoplePage-1)*PAGE_SIZE,peoplePage*PAGE_SIZE);
   if(!rows.length){$("peopleList").innerHTML='<div class="empty">등록된 신규입차자/퇴사 정보가 없습니다.</div>';$("peoplePagination").innerHTML='';return}
-  $("peopleList").innerHTML=visibleRows.map(r=>{const canManage=currentProfile?.role==="admin"||String(r.created_by)===String(currentUser?.id);return `<article class="person-row"><div class="person-main"><div class="person-title"><strong>${escapeHtml(r.name)}</strong><span class="person-tag ${r.event_type==="퇴사"?"exit":"hire"}">${escapeHtml(r.event_type)}</span><span class="person-tag shift">${escapeHtml(r.shift_type)}</span><span class="person-status status-${r.status==="완료"?"done":r.status==="취소"?"cancel":"active"}">${escapeHtml(r.status)}</span></div><div class="person-meta">${escapeHtml(r.event_date)} · ${escapeHtml(r.region)} · 라우터 ${escapeHtml(r.router_code||"미입력")} · 연락처 ${escapeHtml(r.phone||"미입력")}</div><div class="person-meta">담당자 · ${escapeHtml(r.manager||"미입력")}${r.memo?` · ${escapeHtml(r.memo)}`:""}</div></div>${canManage?`<div class="schedule-actions"><button class="small-btn" onclick="editPerson('${r.id}')">수정</button><button class="small-btn" onclick="deletePerson('${r.id}')">삭제</button></div>`:""}</article>`}).join("");
+  $("peopleList").innerHTML=visibleRows.map(r=>{const canManage=canManagePeopleRecords()||String(r.created_by)===String(currentUser?.id);return `<article class="person-row"><div class="person-main"><div class="person-title"><strong>${escapeHtml(r.name)}</strong><span class="person-tag ${r.event_type==="퇴사"?"exit":"hire"}">${escapeHtml(r.event_type)}</span><span class="person-tag shift">${escapeHtml(r.shift_type)}</span><span class="person-status status-${r.status==="완료"?"done":r.status==="취소"?"cancel":"active"}">${escapeHtml(r.status)}</span></div><div class="person-meta">${escapeHtml(r.event_date)} · ${escapeHtml(r.region)} · 라우터 ${escapeHtml(r.router_code||"미입력")} · 연락처 ${escapeHtml(r.phone||"미입력")}</div><div class="person-meta">담당자 · ${escapeHtml(r.manager||"미입력")}${r.memo?` · ${escapeHtml(r.memo)}`:""}</div></div>${canManage?`<div class="schedule-actions"><button class="small-btn" onclick="editPerson('${r.id}')">수정</button><button class="small-btn" onclick="deletePerson('${r.id}')">삭제</button></div>`:""}</article>`}).join("");
   $("peoplePagination").innerHTML=renderPager(peoplePage,pages,rows.length,'people');
 }
 function openPersonModal(record=null){
-  if(!currentProfile || currentProfile.role==="manager" || (currentProfile.role!=="admin" && currentProfile.approval_status!=="approved")){alert("해당 메뉴를 이용할 권한이 없습니다.");return}
-  if(record && currentProfile.role!=="admin" && String(record.created_by)!==String(currentUser?.id)){alert("본인이 등록한 정보만 수정할 수 있습니다.");return}
+  if(!canUsePeopleMenu()){alert("승인된 회원만 해당 메뉴를 이용할 수 있습니다.");return}
+  if(record && !canManagePeopleRecords() && String(record.created_by)!==String(currentUser?.id)){alert("본인이 등록한 정보만 수정할 수 있습니다.");return}
   $("personForm").reset();$("personId").value=record?.id||"";
   $("personType").value=record?.event_type||"신규입차자";$("personName").value=record?.name||"";$("personShift").value=record?.shift_type||"주간";
   $("personDate").value=record?.event_date||dateString(selectedDate);
@@ -342,12 +344,12 @@ function openPersonModal(record=null){
 function updatePersonDateLabel(){$("personDateLabel").firstChild.textContent=$("personType").value==="퇴사"?"퇴사일":"신규입차일"}
 function toggleCustomRegion(){const custom=$("personRegion").value===CUSTOM_REGION_VALUE;$("personRegionCustom").classList.toggle("hidden",!custom);$("personRegionCustom").required=custom;if(!custom)$("personRegionCustom").value="";}
 function editPerson(id){const r=peopleRecords.find(x=>String(x.id)===String(id));if(r)openPersonModal(r)}
-async function __impl_savePerson(e){e.preventDefault();if(!currentProfile || currentProfile.role==="manager" || (currentProfile.role!=="admin" && currentProfile.approval_status!=="approved"))return;
- const id=$("personId").value;const existing=id?peopleRecords.find(x=>String(x.id)===String(id)):null;if(id&&!existing){alert("수정할 정보를 찾을 수 없습니다.");return}if(existing&&currentProfile.role!=="admin"&&String(existing.created_by)!==String(currentUser?.id)){alert("본인이 등록한 정보만 수정할 수 있습니다.");return}const payload={event_type:$("personType").value,name:$("personName").value.trim(),shift_type:$("personShift").value,event_date:$("personDate").value,region:$("personRegion").value===CUSTOM_REGION_VALUE?$("personRegionCustom").value.trim():$("personRegion").value,router_code:$("personRouter").value.trim()||null,phone:$("personPhone").value.trim()||null,status:$("personStatus").value,memo:$("personMemo").value.trim()||null,manager:$("personManager").value.trim()};
+async function __impl_savePerson(e){e.preventDefault();if(!canUsePeopleMenu())return;
+ const id=$("personId").value;const existing=id?peopleRecords.find(x=>String(x.id)===String(id)):null;if(id&&!existing){alert("수정할 정보를 찾을 수 없습니다.");return}if(existing&&!canManagePeopleRecords()&&String(existing.created_by)!==String(currentUser?.id)){alert("본인이 등록한 정보만 수정할 수 있습니다.");return}const payload={event_type:$("personType").value,name:$("personName").value.trim(),shift_type:$("personShift").value,event_date:$("personDate").value,region:$("personRegion").value===CUSTOM_REGION_VALUE?$("personRegionCustom").value.trim():$("personRegion").value,router_code:$("personRouter").value.trim()||null,phone:$("personPhone").value.trim()||null,status:$("personStatus").value,memo:$("personMemo").value.trim()||null,manager:$("personManager").value.trim()};
  if(id){const {error}=await db.from("personnel_events").update(payload).eq("id",id);if(error){alert("수정 실패: "+error.message);return}await writeAudit("update","personnel_event",id,payload)}else{payload.created_by=currentUser.id;const {data,error}=await db.from("personnel_events").insert(payload).select("id").single();if(error){alert("등록 실패: "+error.message);return}await writeAudit("create","personnel_event",data?.id,payload)}
  $("personModal").classList.add("hidden");await loadPeople();
 }
-async function __impl_deletePerson(id){if(currentProfile?.role==="manager")return;const r=peopleRecords.find(x=>String(x.id)===String(id));if(!r)return;if(currentProfile?.role!=="admin"&&String(r.created_by)!==String(currentUser?.id)){alert("본인이 등록한 정보만 삭제할 수 있습니다.");return}if(!confirm("이 정보를 삭제할까요?"))return;const {error}=await db.from("personnel_events").delete().eq("id",id);if(error){alert("삭제 실패: "+error.message);return}await writeAudit("delete","personnel_event",id,{name:r.name,event_type:r.event_type});await loadPeople()}
+async function __impl_deletePerson(id){if(!canUsePeopleMenu())return;const r=peopleRecords.find(x=>String(x.id)===String(id));if(!r)return;if(!canManagePeopleRecords()&&String(r.created_by)!==String(currentUser?.id)){alert("본인이 등록한 정보만 삭제할 수 있습니다.");return}if(!confirm("이 정보를 삭제할까요?"))return;const {error}=await db.from("personnel_events").delete().eq("id",id);if(error){alert("삭제 실패: "+error.message);return}await writeAudit("delete","personnel_event",id,{name:r.name,event_type:r.event_type});await loadPeople()}
 
 function updateOpsDashboard(){
   const today=dateString(new Date());
@@ -619,7 +621,7 @@ function renderScheduleList(){
     <div class="schedule-meta"><span class="badge">${escapeHtml(r.event_type)}</span><span class="badge">${escapeHtml(r.shift_type)}</span><span class="badge">${escapeHtml(r.status)}</span></div>
     <div class="schedule-author">${escapeHtml(r.event_date)} · ${escapeHtml(r.region)} · 라우터 ${escapeHtml(r.router_code||"미입력")}</div>
     <div class="schedule-author">연락처 ${escapeHtml(r.phone||"미입력")} · 담당자 ${escapeHtml(r.manager||"미입력")}</div></div>
-    ${currentProfile?.role==="admin"?`<div class="schedule-actions"><button class="small-btn" onclick="editPerson('${r.id}')">수정</button><button class="small-btn" onclick="deletePerson('${r.id}')">삭제</button></div>`:""}
+    ${(canManagePeopleRecords()||String(r.created_by)===String(currentUser?.id))?`<div class="schedule-actions"><button class="small-btn" onclick="editPerson('${r.id}')">수정</button><button class="small-btn" onclick="deletePerson('${r.id}')">삭제</button></div>`:""}
     </div>${r.memo?`<div class="schedule-description">${escapeHtml(r.memo)}</div>`:""}</article>`).join("");
   $("scheduleList").innerHTML=scheduleHtml+personnelHtml;
 }
@@ -816,7 +818,7 @@ async function loadNotices(){
   list.innerHTML=data.map(n=>`<article class="notice-item"><div class="notice-item-head"><div><span class="notice-label">JW LOGISTICS · NOTICE</span><h3>${escapeHtml(n.title)}</h3></div><time>${n.created_at?new Date(n.created_at).toLocaleString("ko-KR"):""}</time></div><p>${escapeHtml(n.body).replace(/\n/g,"<br>")}</p>${isSuperAdmin()?`<div class="notice-item-actions"><button type="button" class="small-btn danger" data-delete-notice="${n.id}">공지 삭제</button></div>`:""}</article>`).join("");
 }
 async function __impl_createNotice(e){
-  e.preventDefault();if(!isSuperAdmin()){alert("최고관리자만 전체공지를 등록할 수 있습니다.");return;}
+  e.preventDefault();if(!(currentProfile?.role==="admin" || currentProfile?.role==="manager")){alert("관리자만 전체공지를 등록할 수 있습니다.");return;}
   const title=$("noticeTitle").value.trim(),body=$("noticeBody").value.trim();if(!title||!body)return;
   const submit=$("noticeForm").querySelector('button[type="submit"]');submit.disabled=true;submit.textContent="등록 중...";
   const {error}=await db.from("admin_notices").insert({title,body,created_by:currentUser.id});
@@ -849,7 +851,7 @@ async function startApp(){
   await loadSchedules();
   await loadCommentNotifications();
   if(canManageMembers()){await loadMembers();}
-  if(currentProfile.role==="admin" || (currentProfile.role==="user" && currentProfile.approval_status==="approved")){await loadPeople();}
+  if(canUsePeopleMenu()){await loadPeople();}
   updateOpsDashboard();setWorkspaceView("overview");
 }
 
@@ -928,7 +930,7 @@ function setWorkspaceView(view){
     if(!currentProfile || (currentProfile.role!=="admin" && currentProfile.approval_status!=="approved")){alert("승인된 회원만 공지사항을 확인할 수 있습니다.");setWorkspaceView("calendar");return;}
     $("memberAdminCard").classList.add("hidden");$("peopleAdminCard").classList.add("hidden");$("auditAdminCard").classList.add("hidden");$("searchAdminCard").classList.add("hidden");$("monthlyReportCard").classList.add("hidden");$("noticeAdminCard").classList.remove("hidden");loadNotices();
   } else if(view==="people"){
-    if(!currentProfile || currentProfile.role==="manager" || (currentProfile.role!=="admin" && currentProfile.approval_status!=="approved")){alert("해당 메뉴를 이용할 권한이 없습니다.");setWorkspaceView("calendar");return;}
+    if(!canUsePeopleMenu()){alert("승인된 회원만 해당 메뉴를 이용할 수 있습니다.");setWorkspaceView("calendar");return;}
     $("memberAdminCard").classList.add("hidden");$("peopleAdminCard").classList.remove("hidden");$("auditAdminCard").classList.add("hidden");$("noticeAdminCard").classList.add("hidden");$("searchAdminCard").classList.add("hidden");$("monthlyReportCard").classList.add("hidden");loadPeople();
   } else if(view==="search"){
     if(!currentProfile || (currentProfile.role!=="admin" && currentProfile.approval_status!=="approved")){alert("승인된 회원만 일정을 검색할 수 있습니다.");setWorkspaceView("calendar");return;}
