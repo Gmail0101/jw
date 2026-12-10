@@ -31,23 +31,27 @@
 </div>
 
 <div id="appScreen" class="app hidden">
-  <aside class="sidebar">
-    <div class="brand"><span class="brand-icon">▣</span><span>JWLogistics</span></div>
+  <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+  <aside class="sidebar" id="appSidebar" aria-label="주 메뉴">
+    <div class="brand"><span class="brand-icon">▣</span><span>JWLogistics</span><button type="button" id="mobileSidebarClose" class="mobile-sidebar-close" aria-label="메뉴 닫기">×</button></div>
     <div class="brand-sub">물류 운영 통합 관리</div>
     <nav class="nav-menu">
       <button class="nav-item active" type="button" id="sidebarDashboardBtn"><span>▥</span>운영 대시보드</button>
       <button class="nav-item" type="button" id="sidebarCalendarBtn"><span>▦</span>달력형 스케줄러</button>
       <button class="nav-item" type="button" id="sidebarAddBtn"><span>＋</span>일정 등록</button>
       <button class="nav-item" type="button" id="sidebarTodayBtn"><span>▤</span>내 일정</button>
-      <button class="nav-item admin-nav hidden" type="button" id="sidebarMemberBtn"><span>♙</span>회원 관리</button><button class="nav-item admin-nav hidden" type="button" id="sidebarAuditBtn"><span>▤</span>변경 이력</button>
+      <button class="nav-item" type="button" id="sidebarSearchBtn"><span>⌕</span>일정 검색</button>
+      <button class="nav-item admin-nav hidden" type="button" id="sidebarReportBtn"><span>▥</span>월간 운영보고서</button>
+      <button class="nav-item admin-nav hidden" type="button" id="sidebarMemberBtn"><span>♙</span>회원 관리</button><button class="nav-item" type="button" id="sidebarNoticeBtn"><span>▣</span>관리자 전체공지</button><button class="nav-item admin-nav hidden" type="button" id="sidebarAuditBtn"><span>▤</span>변경 이력</button>
       <button class="nav-item" type="button" id="sidebarPeopleBtn"><span>♧</span>신규입차자 / 퇴사</button>
     </nav>
-    <div class="sidebar-bottom"><button class="nav-item" type="button" id="sidebarLogoutBtn"><span>↪</span>로그아웃</button></div>
+    <div class="sidebar-bottom"><button class="nav-item" type="button" id="sidebarPasswordBtn"><span>⌑</span>비밀번호 변경</button><button class="nav-item" type="button" id="sidebarLogoutBtn"><span>↪</span>로그아웃</button></div>
   </aside>
 
   <div class="workspace">
     <header class="topbar">
-      <div>
+      <button type="button" id="mobileMenuToggle" class="mobile-menu-toggle" aria-label="메뉴 열기" aria-expanded="false">☰</button>
+      <div class="topbar-heading">
         <p class="eyebrow">JW LOGISTICS</p>
         <h1>물류 운영을 한눈에 관리하세요.</h1>
       </div>
@@ -103,6 +107,30 @@
           <div id="scheduleList" class="schedule-list"></div>
         </section>
 
+        <section id="searchAdminCard" class="schedule-card hidden">
+          <div class="section-head"><div><h2>일정 검색</h2><p>일정 제목·내용·작성자와 신규입차·퇴사 정보를 통합 검색합니다.</p></div></div>
+          <div class="report-filter-row">
+            <input id="globalSearchInput" type="search" placeholder="일정 제목, 내용, 작성자, 이름, 라우터 코드 검색">
+            <input id="globalSearchFrom" type="date" aria-label="검색 시작일">
+            <input id="globalSearchTo" type="date" aria-label="검색 종료일">
+            <button id="globalSearchRun" class="primary-btn" type="button">검색</button>
+            <button id="globalSearchReset" class="secondary-btn" type="button">초기화</button>
+          </div>
+          <div id="globalSearchCount" class="report-result-count">검색어를 입력하고 검색하세요.</div>
+          <div id="globalSearchResults" class="global-search-results"><div class="empty">검색 결과가 여기에 표시됩니다.</div></div>
+        </section>
+        <section id="monthlyReportCard" class="schedule-card hidden">
+          <div class="section-head"><div><h2>월간 운영보고서</h2><p>달력에서 날짜를 선택하면 해당 일자의 상세 현황과 월간 집계를 확인할 수 있습니다.</p></div><div class="toolbar-actions"><button id="exportMonthlyReport" class="primary-btn" type="button">CSV 내보내기</button></div></div>
+          <div class="report-calendar-layout">
+            <section class="report-calendar-panel">
+              <div class="report-calendar-head"><button id="reportPrevMonth" class="secondary-btn" type="button" aria-label="이전 달">‹</button><strong id="reportCalendarMonth"></strong><button id="reportNextMonth" class="secondary-btn" type="button" aria-label="다음 달">›</button></div>
+              <div class="report-calendar-grid report-calendar-weekdays"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+              <div id="reportCalendarDays" class="report-calendar-grid"></div>
+              <div class="report-calendar-legend"><span><i class="schedule-dot"></i>일정</span><span><i class="people-dot"></i>입차·퇴사</span></div>
+            </section>
+            <div class="report-calendar-summary"><div id="monthlyReportContent" class="monthly-report-content"><div class="empty">달력에서 날짜를 선택하세요.</div></div></div>
+          </div>
+        </section>
         <section id="peopleAdminCard" class="schedule-card hidden">
           <div class="section-head"><div><h2>신규입차자 / 퇴사 관리</h2><p>입차·퇴사 현황을 등록하고 달력에 표시합니다.</p></div><div class="toolbar-actions"><button id="exportPeopleBtn" class="secondary-btn" type="button">엑셀용 CSV 내보내기</button><button id="addPersonBtn" class="primary-btn" type="button">＋ 등록</button></div></div>
           <div class="people-stats">
@@ -125,8 +153,24 @@
           <div id="peopleList" class="people-list"></div>
           <div id="peoplePagination" class="pagination"></div>
         </section>
+        <section id="noticeAdminCard" class="schedule-card hidden">
+          <div class="section-head"><div><h2>관리자 전체공지</h2><p>모든 승인 회원에게 전달되는 운영 공지사항입니다.</p></div><button id="refreshNoticesBtn" class="secondary-btn" type="button">새로고침</button></div>
+          <form id="noticeForm" class="notice-compose hidden">
+            <label>공지 제목<input id="noticeTitle" type="text" maxlength="120" required placeholder="공지 제목을 입력하세요"></label>
+            <label>공지 내용<textarea id="noticeBody" rows="5" maxlength="10000" required placeholder="전체 회원에게 전달할 내용을 입력하세요"></textarea></label>
+            <div class="notice-compose-actions"><span>최고관리자만 공지를 등록할 수 있습니다.</span><button class="primary-btn" type="submit">전체공지 등록</button></div>
+          </form>
+          <div id="noticeList" class="notice-list"><div class="empty">공지를 불러오는 중입니다.</div></div>
+        </section>
         <section id="auditAdminCard" class="schedule-card hidden"><div class="section-head"><div><h2>변경 이력</h2><p>일정·회원 승인·입차/퇴사 정보 변경 기록</p></div><button id="refreshAuditBtn" class="secondary-btn" type="button">새로고침</button></div><div id="auditList" class="audit-list"></div></section><section id="memberAdminCard" class="schedule-card hidden">
           <div class="section-head"><div><h2>회원 관리</h2><p id="memberCount">가입 회원</p></div><div class="toolbar-actions"><button id="exportMembersBtn" class="secondary-btn" type="button">회원 CSV 내보내기</button><button id="refreshMembersBtn" class="secondary-btn" type="button">새로고침</button></div></div>
+          <div class="member-filter-row">
+            <input id="memberSearch" type="search" placeholder="아이디, 이름 검색">
+            <select id="memberRegionFilter"><option value="all">전체 지역</option><option>대전</option><option>서울</option><option>경기</option><option>직접입력</option></select>
+            <select id="memberShiftFilter"><option value="all">전체 근무</option><option>주간</option><option>야간</option></select>
+            <select id="memberStatusFilter"><option value="all">전체 상태</option><option value="pending">승인 대기</option><option value="approved">승인됨</option><option value="rejected">거절됨</option></select>
+          </div>
+          <div id="memberSummary" class="member-summary"></div>
           <div id="memberList" class="member-list"></div>
           <div id="memberPagination" class="pagination"></div>
         </section>
@@ -158,6 +202,7 @@
     </main>
   </div>
 </div>
+<div id="globalLoadingBar" class="global-loading-bar hidden" role="status" aria-live="polite"><div class="global-loading-track"><span></span></div><div class="global-loading-label"><i class="global-loading-spinner"></i><span id="globalLoadingText">처리 중입니다...</span></div></div>
 <div id="notificationPanel" class="notification-panel hidden" role="dialog" aria-label="최근 일정 알림"><div class="notification-panel-head"><strong>최근 일정</strong><button type="button" id="closeNotifications" class="icon-btn">×</button></div><div id="notificationList"></div></div>
 
 <div id="personModal" class="modal hidden">
@@ -176,6 +221,10 @@
     </form>
   </div>
 </div>
+
+<div id="passwordModal" class="modal hidden"><div class="modal-backdrop" data-close-password></div><div class="modal-box"><div class="modal-head"><div><span class="modal-kicker">ACCOUNT SECURITY</span><h2>비밀번호 변경</h2></div><button id="closePasswordModal" class="icon-btn" type="button">×</button></div><form id="passwordForm"><label>새 비밀번호<input id="newPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="8자 이상"></label><label>새 비밀번호 확인<input id="newPasswordConfirm" type="password" minlength="8" autocomplete="new-password" required placeholder="새 비밀번호 다시 입력"></label><div class="form-actions"><button type="button" id="cancelPassword" class="secondary-btn">취소</button><button type="submit" class="primary-btn">변경하기</button></div></form></div></div>
+
+<div id="memberEditModal" class="modal hidden"><div class="modal-backdrop" data-close-member></div><div class="modal-box"><div class="modal-head"><div><span class="modal-kicker">MEMBER PROFILE</span><h2>회원 정보 관리</h2></div><button id="closeMemberEdit" class="icon-btn" type="button">×</button></div><form id="memberEditForm"><input type="hidden" id="editMemberId"><label>아이디<input id="editMemberUsername" disabled></label><div class="two-col"><label>이름<input id="editMemberName" required maxlength="50"></label><label>직급<select id="editMemberRank"><option value="">직급 선택</option><option>기사</option><option>사원</option><option>실장</option><option>대리</option><option>팀장</option><option>부장</option><option value="그 외">그 외 직접입력</option></select><input id="editMemberRankCustom" class="hidden" maxlength="50" placeholder="직급 직접 입력"></label></div><div class="two-col"><label>지역<select id="editMemberRegion"><option value="">지역 선택</option><option>대전</option><option>서울</option><option>경기</option><option value="직접입력">직접입력</option></select><input id="editMemberRegionCustom" class="hidden" maxlength="80" placeholder="지역 직접 입력"></label><label>근무 구분<select id="editMemberShift"><option value="">선택</option><option>주간</option><option>야간</option></select></label></div><label id="editMemberRoleWrap" class="hidden">권한<select id="editMemberRole"><option value="user">일반 회원</option><option value="manager">일반 관리자</option></select></label><div class="form-actions"><button type="button" id="cancelMemberEdit" class="secondary-btn">취소</button><button type="submit" class="primary-btn">저장</button></div></form></div></div>
 
 <div id="modal" class="modal hidden">
   <div class="modal-backdrop"></div>
