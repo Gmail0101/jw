@@ -28,6 +28,12 @@ let memberPage = 1;
 let globalLoadingDepth = 0;
 let globalLoadingTimer = null;
 let globalLoadingShownAt = 0;
+let noticeRows = [];
+let noticeReadIds = new Set();
+let noticeAlertQueue = [];
+let alertedNoticeIds = new Set();
+let activeNoticeAlert = null;
+let noticePollBusy = false;
 const PAGE_SIZE = 10;
 const PEOPLE_REGIONS = ["대전", "서울", "경기"];
 const CUSTOM_REGION_VALUE = "__custom__";
@@ -134,6 +140,14 @@ function initCategoryOptions(){
     btn.addEventListener("click",()=>setCategory(btn.dataset.category));
   });
   setCategory($("scheduleCategory")?.value || "CPF 지원");
+}
+function showModal(title,text){
+  document.querySelector(".notice-modal")?.remove();
+  const v=document.createElement("div");v.className="notice-modal";v.setAttribute("role","alertdialog");v.setAttribute("aria-modal","true");
+  const b=document.createElement("div");b.className="notice-box";
+  const h=document.createElement("h2");h.textContent=title;const p=document.createElement("p");p.textContent=text;
+  const btn=document.createElement("button");btn.type="button";btn.textContent="확인";btn.onclick=()=>v.remove();
+  b.append(h,p,btn);v.append(b);document.body.append(v);btn.focus();
 }
 function showAuthMessage(msg,type=""){const el=$("authMessage");el.textContent=msg;el.className=`auth-message show ${type}`}
 function clearAuthMessage(){ $("authMessage").className="auth-message" }
@@ -714,8 +728,9 @@ async function __impl_saveSchedule(e){
       if(ie)throw new Error(`이미지 정보 저장 실패 (${index+1}/${files.length}): ${ie.message}`);
     }
     selectedDate=new Date(payload.schedule_date+"T00:00:00");currentDate=new Date(selectedDate.getFullYear(),selectedDate.getMonth(),1);
-    closeModal();
+    scheduleSaveInProgress=false;closeModal();
     await loadSchedules();
+    if($("sidebarDashboardBtn")?.classList.contains("active"))setWorkspaceView("calendar");
   }catch(error){
     console.error("일정 저장 오류:",error);
     alert(error.message||"일정 저장 중 오류가 발생했습니다.");
@@ -809,22 +824,62 @@ function exportMonthlyReportCSV(){
   const rows=[...allSchedules.filter(s=>String(s.schedule_date||"").startsWith(prefix)).map(s=>({구분:"일정",날짜:s.schedule_date,유형:s.category,이름:s.title,상태:"",지역:"",담당자:s.author_display_name||s.author_username||""})),...peopleRecords.filter(r=>String(r.event_date||"").startsWith(prefix)).map(r=>({구분:r.event_type,날짜:r.event_date,유형:r.shift_type,이름:r.name,상태:r.status,지역:r.region,담당자:r.manager}))];
   downloadCSV(`월간_운영보고서_${month}.csv`,rows);
 }
-async function loadNotices(){
-  const list=$("noticeList");if(!list)return;
-  list.innerHTML='<div class="empty">공지를 불러오는 중입니다.</div>';
-  const {data,error}=await db.from("admin_notices").select("id,title,body,created_at,created_by").order("created_at",{ascending:false});
-  if(error){list.innerHTML=`<div class="empty">공지 조회 실패: ${escapeHtml(error.message)}<br>Supabase에서 admin_notices_setup.sql을 실행했는지 확인해주세요.</div>`;return;}
-  if(!data?.length){list.innerHTML='<div class="empty">등록된 전체공지가 없습니다.</div>';return;}
-  list.innerHTML=data.map(n=>`<article class="notice-item"><div class="notice-item-head"><div><span class="notice-label">JW LOGISTICS · NOTICE</span><h3>${escapeHtml(n.title)}</h3></div><time>${n.created_at?new Date(n.created_at).toLocaleString("ko-KR"):""}</time></div><p>${escapeHtml(n.body).replace(/\n/g,"<br>")}</p>${isSuperAdmin()?`<div class="notice-item-actions"><button type="button" class="small-btn danger" data-delete-notice="${n.id}">공지 삭제</button></div>`:""}</article>`).join("");
+async function loadNotices({showAlerts=false}={}){
+  const list=$("noticeList");if(!list||!currentUser)return;
+  const {data,error}=await db.from("admin_notices").select("id,title,body,created_at,created_by,importance,requires_ack").order("created_at",{ascending:false});
+  if(error){list.innerHTML=`<div class="empty">공지 조회 실패: ${escapeHtml(error.message)}<br>공지 알림 SQL 설정 파일을 실행했는지 확인해주세요.</div>`;return;}
+  noticeRows=data||[];
+  const {data:reads,error:readError}=await db.from("admin_notice_reads").select("notice_id,user_id,read_at").eq("user_id",currentUser.id);
+  if(readError){console.warn("공지 읽음 상태 조회 실패:",readError.message);noticeReadIds=new Set();}
+  else noticeReadIds=new Set((reads||[]).map(r=>r.notice_id));
+  const unread=noticeRows.filter(n=>!noticeReadIds.has(n.id));
+  const badge=$("noticeUnreadBadge");if(badge){badge.textContent=String(unread.length);badge.classList.toggle("hidden",unread.length===0);}
+  if(!noticeRows.length){list.innerHTML='<div class="empty">등록된 전체공지가 없습니다.</div>';return;}
+  list.innerHTML=noticeRows.map(n=>{const read=noticeReadIds.has(n.id),imp=n.importance||"normal",tag=imp==="urgent"?"긴급공지":imp==="important"?"중요공지":"일반공지";return `<article class="notice-item ${read?"is-read":"is-unread"} ${imp!=="normal"?"notice-"+imp:""}"><div class="notice-item-head"><div><span class="notice-label">JW LOGISTICS · ${tag}</span><h3>${escapeHtml(n.title)}</h3></div><time>${n.created_at?new Date(n.created_at).toLocaleString("ko-KR"):""}</time></div><p>${escapeHtml(n.body).replace(/\n/g,"<br>")}</p><div class="notice-status-row"><span class="notice-read-state ${read?"read":"unread"}">${read?"읽음":"읽지 않음"}</span>${n.requires_ack?'<span class="notice-required-tag">필수 확인</span>':""}<button type="button" class="small-btn" data-read-notice="${n.id}" ${read?"disabled":""}>${read?"확인 완료":"공지 확인"}</button></div>${isSuperAdmin()||currentProfile?.role==="manager"?`<div class="notice-item-actions"><button type="button" class="small-btn" data-notice-stats="${n.id}">읽음 현황</button>${isSuperAdmin()?`<button type="button" class="small-btn danger" data-delete-notice="${n.id}">공지 삭제</button>`:""}</div>`:""}</article>`}).join("");
+  if(showAlerts)queueNewNoticeAlerts(unread);
+}
+function queueNewNoticeAlerts(unread){
+  if(!unread.length||document.hidden)return;
+  const recent=unread.filter(n=>Date.now()-new Date(n.created_at).getTime()<30*86400000&&!alertedNoticeIds.has(n.id));
+  if(!activeNoticeAlert&&recent.length){for(const n of recent)alertedNoticeIds.add(n.id);noticeAlertQueue.push(...recent.slice().reverse());}
+  showNextNoticeAlert();
+}
+function showNextNoticeAlert(){
+  if(activeNoticeAlert||!noticeAlertQueue.length)return;
+  activeNoticeAlert=noticeAlertQueue.shift();const n=activeNoticeAlert;
+  $("noticeAlertKicker").textContent=n.importance==="urgent"?"긴급 전체공지":n.importance==="important"?"중요 전체공지":"새 전체공지";
+  $("noticeAlertTitle").textContent=n.title;$("noticeAlertMeta").textContent=`${new Date(n.created_at).toLocaleString("ko-KR")}${n.requires_ack?" · 필수 확인":""}`;
+  $("noticeAlertBody").textContent=n.body;$("noticeAlertConfirm").textContent=n.requires_ack?"확인했습니다":"읽고 확인하기";
+  $("noticeAlertLater").classList.toggle("hidden",!!n.requires_ack);
+  $("noticeAlertOverlay").classList.remove("hidden");
+}
+async function markNoticeRead(id){
+  const {error}=await db.from("admin_notice_reads").upsert({notice_id:id,user_id:currentUser.id,read_at:new Date().toISOString()},{onConflict:"notice_id,user_id"});
+  if(error){alert("공지 읽음 처리 실패: "+error.message);return false;}
+  noticeReadIds.add(id);return true;
+}
+async function confirmActiveNotice(){
+  if(!activeNoticeAlert)return;const id=activeNoticeAlert.id;
+  if(await markNoticeRead(id)){activeNoticeAlert=null;$("noticeAlertOverlay").classList.add("hidden");await loadNotices();showNextNoticeAlert();}
+}
+function deferActiveNotice(){activeNoticeAlert=null;$("noticeAlertOverlay").classList.add("hidden");showNextNoticeAlert();}
+async function loadNoticeReadStats(id){
+  const panel=$("noticeReadStats");if(!panel)return;panel.classList.remove("hidden");panel.innerHTML='<div class="empty">읽음 현황을 불러오는 중입니다.</div>';
+  const {data:reads,error}=await db.from("admin_notice_reads").select("user_id,read_at").eq("notice_id",id);
+  if(error){panel.innerHTML=`<div class="empty">읽음 현황 조회 실패: ${escapeHtml(error.message)}</div>`;return;}
+  const {data:members,merror}=await db.from("profiles").select("id,username,display_name,role,approval_status").eq("approval_status","approved");
+  if(merror){panel.innerHTML=`<div class="empty">회원 목록 조회 실패: ${escapeHtml(merror.message)}</div>`;return;}
+  const readMap=new Map((reads||[]).map(r=>[r.user_id,r.read_at]));const rows=members||[];
+  panel.innerHTML=`<h3>공지 읽음 현황 · ${readMap.size}/${rows.length}명 확인</h3><div class="notice-stats-grid">${rows.map(m=>`<div class="notice-stats-person"><strong>${escapeHtml(m.display_name||m.username)}</strong><span>${readMap.has(m.id)?"확인 완료":"미확인"}</span><small>${readMap.has(m.id)?new Date(readMap.get(m.id)).toLocaleString("ko-KR"):"아직 확인하지 않음"}</small></div>`).join("")}</div>`;
 }
 async function __impl_createNotice(e){
   e.preventDefault();if(!(currentProfile?.role==="admin" || currentProfile?.role==="manager")){alert("관리자만 전체공지를 등록할 수 있습니다.");return;}
-  const title=$("noticeTitle").value.trim(),body=$("noticeBody").value.trim();if(!title||!body)return;
+  const title=$("noticeTitle").value.trim(),body=$("noticeBody").value.trim();if(!title||!body)return;const importance=$("noticeImportance")?.value||"normal",requires_ack=$("noticeRequiresAck")?.checked||false;
   const submit=$("noticeForm").querySelector('button[type="submit"]');submit.disabled=true;submit.textContent="등록 중...";
-  const {error}=await db.from("admin_notices").insert({title,body,created_by:currentUser.id});
+  const {error}=await db.from("admin_notices").insert({title,body,created_by:currentUser.id,importance,requires_ack});
   submit.disabled=false;submit.textContent="전체공지 등록";
   if(error){alert("공지 등록 실패: "+error.message);return;}
-  $("noticeForm").reset();await loadNotices();alert("전체공지가 등록되었습니다.");
+  $("noticeForm").reset();await loadNotices();alert("전체공지가 등록되었습니다. 회원 화면에 새 공지 알림이 표시됩니다.");
 }
 async function __impl_deleteNotice(id){
   if(!isSuperAdmin()||!confirm("이 전체공지를 삭제할까요?"))return;
@@ -832,31 +887,35 @@ async function __impl_deleteNotice(id){
   if(error){alert("공지 삭제 실패: "+error.message);return;}await loadNotices();
 }
 
-async function startApp(){
+let startRun=null;
+function startApp(){if(!startRun)startRun=runStart().finally(()=>{startRun=null});return startRun}
+async function runStart(){
   const {data:{user}}=await db.auth.getUser();
   if(!user){$("authScreen").classList.remove("hidden");$("appScreen").classList.add("hidden");return}
   currentUser=user;
   try{await loadProfile()}catch(e){console.error(e);await signOut();showAuthMessage("사용자 프로필을 불러오지 못했습니다. 관리자에게 문의하세요.","error");return}
-  if(!currentProfile){await signOut();showAuthMessage("사용자 프로필을 찾을 수 없습니다. 관리자에게 문의해주세요.","error");return}
-  if(currentProfile.role!=="admin" && currentProfile.approval_status!=="approved"){
+  const me=currentProfile;
+  if(!me){await signOut();showAuthMessage("사용자 프로필을 찾을 수 없습니다. 관리자에게 문의해주세요.","error");return}
+  if(me.role!=="admin" && me.approval_status!=="approved"){
     await signOut();
-    const msg=currentProfile.approval_status==="rejected"
+    const msg=me.approval_status==="rejected"
       ? "회원가입이 승인되지 않았습니다. 관리자에게 문의해주세요."
-      : "회원가입은 완료되었습니다. 관리자 승인 후 달력을 이용할 수 있습니다.";
-    showAuthMessage(msg,"error");
+      : "환영합니다. 관리자 승인 후 로그인이 가능합니다.";
+    showModal(me.approval_status==="rejected"?"승인되지 않았습니다":"승인 대기 중입니다",msg);
     return;
   }
   $("authScreen").classList.add("hidden");$("appScreen").classList.remove("hidden");
   $("memberAdminCard").classList.toggle("hidden",!canManageMembers());
   await loadSchedules();
   await loadCommentNotifications();
+  await loadNotices({showAlerts:true});
   if(canManageMembers()){await loadMembers();}
   if(canUsePeopleMenu()){await loadPeople();}
   updateOpsDashboard();setWorkspaceView("overview");
 }
 
-$("loginForm").onsubmit=async e=>{e.preventDefault();clearAuthMessage();try{await signIn($("loginUsername").value,$("loginPassword").value);await startApp()}catch(err){showAuthMessage("로그인 실패: "+err.message,"error")}};
-$("signupForm").onsubmit=async e=>{e.preventDefault();clearAuthMessage();const username=normalizeUsername($("signupUsername").value);const name=$("signupName").value.trim();const password=$("signupPassword").value;const confirm=$("signupPasswordConfirm").value;if(password!==confirm){showAuthMessage("비밀번호가 일치하지 않습니다.","error");return}if(!/^[a-z0-9._-]{3,30}$/.test(username)){showAuthMessage("아이디는 영문 소문자, 숫자, ., _, -만 사용해 3~30자로 입력해주세요.","error");return}if(!name){showAuthMessage("이름을 입력해주세요.","error");return}try{await signUp(username,name,password);showAuthMessage("회원가입이 완료되었습니다. 관리자 승인 후 로그인할 수 있습니다.","success");$("signupForm").reset();$("loginUsername").value=username}catch(err){showAuthMessage("회원가입 실패: "+(err.message||err),"error")}};
+$("loginForm").onsubmit=async e=>{e.preventDefault();clearAuthMessage();try{await signIn($("loginUsername").value,$("loginPassword").value);await startApp()}catch(err){const m=String(err&&err.message||"");showAuthMessage(/invalid login credentials/i.test(m)?"아이디 또는 비밀번호가 맞지 않습니다.":err instanceof TypeError?"로그인 중 문제가 발생했습니다. 잠시 후 다시 시도해주세요.":"로그인 실패: "+m,"error")}};
+$("signupForm").onsubmit=async e=>{e.preventDefault();clearAuthMessage();const username=normalizeUsername($("signupUsername").value);const name=$("signupName").value.trim();const password=$("signupPassword").value;const confirm=$("signupPasswordConfirm").value;if(password!==confirm){showAuthMessage("비밀번호가 일치하지 않습니다.","error");return}if(!/^[a-z0-9._-]{3,30}$/.test(username)){showAuthMessage("아이디는 영문 소문자, 숫자, ., _, -만 사용해 3~30자로 입력해주세요.","error");return}if(!name){showAuthMessage("이름을 입력해주세요.","error");return}try{await signUp(username,name,password);showModal("환영합니다","회원가입이 접수되었습니다.\n관리자 승인 후 로그인이 가능합니다.");$("signupForm").reset();$("loginUsername").value=username}catch(err){showAuthMessage("회원가입 실패: "+(err.message||err),"error")}};
 if($("logoutBtn")) $("logoutBtn").onclick=signOut;
 $("sidebarPasswordBtn").onclick=()=>$("passwordModal").classList.remove("hidden");
 $("closePasswordModal").onclick=$("cancelPassword").onclick=()=>$ ("passwordModal").classList.add("hidden");
@@ -904,7 +963,9 @@ if($("reportNextMonth"))$("reportNextMonth").onclick=()=>{reportCalendarDate=new
 if($("exportMonthlyReport"))$("exportMonthlyReport").onclick=exportMonthlyReportCSV;
 if($("refreshNoticesBtn"))$("refreshNoticesBtn").onclick=loadNotices;
 if($("noticeForm"))$("noticeForm").onsubmit=createNotice;
-if($("noticeList"))$("noticeList").addEventListener("click",e=>{const b=e.target.closest("[data-delete-notice]");if(b)deleteNotice(b.dataset.deleteNotice);});
+if($("noticeList"))$("noticeList").addEventListener("click",e=>{const del=e.target.closest("[data-delete-notice]");if(del){deleteNotice(del.dataset.deleteNotice);return;}const read=e.target.closest("[data-read-notice]");if(read){markNoticeRead(read.dataset.readNotice).then(ok=>ok&&loadNotices());return;}const stats=e.target.closest("[data-notice-stats]");if(stats)loadNoticeReadStats(stats.dataset.noticeStats);});
+if($("noticeAlertConfirm"))$("noticeAlertConfirm").onclick=confirmActiveNotice;
+if($("noticeAlertLater"))$("noticeAlertLater").onclick=deferActiveNotice;
 
 db.auth.onAuthStateChange((_event,session)=>{if(session){currentUser=session.user;startApp()}else{currentUser=null;currentProfile=null;$("authScreen").classList.remove("hidden");$("appScreen").classList.add("hidden")}});
 
@@ -1033,4 +1094,26 @@ document.addEventListener("click",event=>{
   if(event.target.closest("[data-cancel-comment-edit]")){editingScheduleCommentId=null;renderScheduleList()}
 });
 
-(async()=>{if(SUPABASE_URL.includes("여기에_")||SUPABASE_PUBLISHABLE_KEY.includes("여기에_")){showAuthMessage("app.js에 Supabase URL과 Publishable key를 입력하세요.","error");return}await startApp();setInterval(()=>{if(currentUser?.id&&!document.hidden)loadCommentNotifications()},20000)})();
+(async()=>{if(SUPABASE_URL.includes("여기에_")||SUPABASE_PUBLISHABLE_KEY.includes("여기에_")){showAuthMessage("app.js에 Supabase URL과 Publishable key를 입력하세요.","error");return}await startApp();setInterval(()=>{if(currentUser?.id&&!document.hidden){loadCommentNotifications();if(!noticePollBusy){noticePollBusy=true;loadNotices({showAlerts:true}).finally(()=>noticePollBusy=false);}}},30000)})();
+
+// Esc 키로 열려 있는 팝업을 닫습니다.
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Escape")return;
+  for(const id of ["noticeAlertOverlay","modal","personModal","memberEditModal","passwordModal"]){
+    const el=document.getElementById(id);
+    if(!el||el.classList.contains("hidden"))continue;
+    if(id==="noticeAlertOverlay")break;
+    const btn=el.querySelector('[id^="close"],[id^="cancel"]');
+    if(btn)btn.click();else el.classList.add("hidden");
+    break;
+  }
+});
+// 사이드바: 보이는 메뉴가 하나도 없는 묶음 제목은 숨깁니다.
+(function tidyNavGroups(){
+  const menu=document.querySelector(".nav-menu");if(!menu)return;
+  const run=()=>{let head=null,any=false;
+    const flush=()=>{if(head)head.classList.toggle("hidden",!any)};
+    [...menu.children].forEach(el=>{if(el.classList.contains("nav-group")){flush();head=el;any=false}else if(!el.classList.contains("hidden"))any=true});
+    flush()};
+  new MutationObserver(run).observe(menu,{subtree:true,attributes:true,attributeFilter:["class"]});run();
+})();
