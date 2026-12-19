@@ -122,8 +122,10 @@ main{padding-top:24px}
  .user-chip #who,.user-chip em{display:none}
  .side .nav-item{padding:8px 12px;min-height:40px}.side .grp{margin-top:10px}
 }
-html,body{overscroll-behavior-y:none}.side{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-@media(max-width:760px){html,body{overflow-x:hidden;max-width:100%}.shell{overflow-x:hidden}}
+.side{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* 옆으로 밀리는 메뉴가 화면 폭을 넓히지 않게 하되, html·body를 스크롤 상자로 만들지 않는다(터치 스크롤 보호) */
+@media(max-width:760px){.shell{overflow-x:clip}}
+@supports not (overflow:clip){@media(max-width:760px){body{overflow-x:hidden}}}
 summary{display:flex;align-items:center;min-height:44px}
 label:has(#auto){display:flex;align-items:center;gap:10px;min-height:44px}#auto{width:20px;height:20px}
 @media(max-width:760px){.s{min-height:38px}.chip{min-height:40px}}
