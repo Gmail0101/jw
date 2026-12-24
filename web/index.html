@@ -11,12 +11,26 @@
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="style.css">
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
+  <!-- Header -->
   <header class="site-header" id="siteHeader">
     <div class="container header-inner">
       <a href="#top" class="brand-logo" aria-label="JW Logistics 홈">
-        <img src="assets/jw_logo.png" alt="JW Logistics 로고">
+        <img src="assets/jw_logo_2.png" alt="JW Logistics 로고" data-logo-img>
+        <span class="logo-fallback" data-logo-fallback style="display:none;">
+          <span class="jw-mark">JW</span>
+          <span class="jw-sub">Logistics</span>
+        </span>
       </a>
 
       <ul class="nav-menu">
@@ -40,6 +54,7 @@
     </div>
   </header>
 
+  <!-- Mobile Nav -->
   <nav class="mobile-nav" id="mobileNav" aria-label="모바일 메뉴">
     <a href="#ci">CI 소개</a>
     <a href="#business">사업영역</a>
@@ -49,55 +64,71 @@
     <a href="#contact" class="btn btn-primary">제휴·채용 문의</a>
   </nav>
 
-  <!-- Bright Hero Section -->
-  <section class="hero" id="top">
-    <div class="container hero-grid">
-      <div class="reveal">
-        <div class="hero-badge">
-          <span class="dot"></span>
-          JW Logistics Co., Ltd.
-        </div>
-        <h1 class="hero-title">
-          약속한 시간에,<br>
-          <span class="text-gradient">온도까지 지켜</span> 잇는 물류.
-        </h1>
-        <p class="hero-slogan">Just in Time. With Care.</p>
-        <p class="hero-desc">
-          주식회사 제이더블유로지스틱스는 국내외 라스트마일 배송부터 콜드체인 식자재·백신 운송, 대만 현지 캠프 운영까지 아우르는 종합 물류 파트너입니다.
-        </p>
-        <div class="hero-actions">
-          <a href="#business" class="btn btn-primary">
-            사업영역 살펴보기 <i class="fa-solid fa-arrow-right"></i>
-          </a>
-          <a href="#contact" class="btn btn-secondary">
-            운송·제휴 문의
-          </a>
-        </div>
-      </div>
+  <!-- 3D Interactive Bright Full-Bleed Hero Section -->
+  <section class="hero-3d" id="top">
+    <!-- Full-bleed 3D Canvas -->
+    <div id="truckCanvasContainer"></div>
 
-      <div class="hero-card reveal reveal-delay-2">
-        <div class="hero-card-logo">
-          <img src="assets/jw_logo.png" alt="JW Logistics 심볼 및 워드마크">
-        </div>
-        <div class="hero-mini-stats">
-          <div class="hero-mini-stat">
-            <strong>380+</strong>
-            <span>국내외 운영 차량</span>
+    <!-- WebGL Fallback Notice -->
+    <div class="webgl-fallback" id="webglFallback">
+      <div class="webgl-fallback-card">
+        <strong>3D 미리보기를 사용할 수 없는 환경입니다.</strong>
+        <p>브라우저에서 WebGL 가속을 활성화하거나 아래 사업영역·문의 섹션을 통해 JW Logistics 정보를 확인해 주세요.</p>
+      </div>
+    </div>
+
+    <!-- Soft left white gradient fade for text legibility -->
+    <div class="hero-text-fade"></div>
+
+    <!-- Overlaid Hero Text -->
+    <div class="hero-overlay">
+      <div class="container">
+        <div class="hero-text-content reveal is-visible">
+          <div class="hero-badge">
+            <span class="dot"></span>
+            JW Logistics Co., Ltd.
           </div>
-          <div class="hero-mini-stat">
-            <strong>33대</strong>
-            <span>자체 보유 냉동탑차</span>
-          </div>
-          <div class="hero-mini-stat">
-            <strong>295.2억</strong>
-            <span>연환산 매출 규모</span>
-          </div>
-          <div class="hero-mini-stat">
-            <strong>KR · TW</strong>
-            <span>국내외 물류 네트워크</span>
+          <h1 class="hero-title">
+            약속한 시간에,<br>
+            <span class="text-gradient">온도까지 지켜</span> 잇는 물류.
+          </h1>
+          <p class="hero-slogan">Just in Time. With Care.</p>
+          <p class="hero-desc">
+            주식회사 제이더블유로지스틱스는 국내외 라스트마일 배송부터 콜드체인 식자재·백신 운송, 대만 현지 캠프 운영까지 아우르는 종합 물류 파트너입니다.
+          </p>
+          <div class="hero-actions">
+            <a href="#business" class="btn btn-primary">
+              사업영역 살펴보기 <i class="fa-solid fa-arrow-right"></i>
+            </a>
+            <a href="#contact" class="btn btn-secondary">
+              운송·제휴 문의
+            </a>
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- Top-Right Bar: Clickable Door Status + Hint -->
+    <div class="viewport-top-bar">
+      <button type="button" class="door-status-pill" id="doorStatusBtn" title="클릭하여 뒷문 열기/닫기">
+        <span class="status-dot" id="doorStatusDot"></span>
+        <span id="doorStatusText">문 열림</span>
+      </button>
+      <div class="orbit-hint-pill">
+        <i class="fa-solid fa-hand-pointer"></i>
+        뒷문을 클릭해 열고 닫기 · 드래그하여 360° 회전
+      </div>
+    </div>
+
+    <!-- Bottom-Center Bar: 3-Stage Animation Controls -->
+    <div class="viewport-controls" role="group" aria-label="3D 애니메이션 단계 제어">
+      <button type="button" class="stage-pill stage-pill-replay" id="btnReplay">
+        <i class="fa-solid fa-rotate-right"></i> 처음부터 재생
+      </button>
+      <div class="ctrl-divider"></div>
+      <button type="button" class="stage-pill active" id="stageBtn1" data-stage="1">1. 택배 적재</button>
+      <button type="button" class="stage-pill" id="stageBtn2" data-stage="2">2. 문 닫힘</button>
+      <button type="button" class="stage-pill" id="stageBtn3" data-stage="3">3. 전체 보기</button>
     </div>
   </section>
 
@@ -127,7 +158,7 @@
     </div>
   </section>
 
-  <!-- CI Introduction (Renamed from 브랜드 철학, duplicate mockup image removed) -->
+  <!-- CI Introduction -->
   <section class="section section-light" id="ci">
     <div class="container">
       <div class="section-header reveal">
@@ -162,7 +193,11 @@
 
       <div class="ci-spec-card reveal">
         <div class="ci-symbol-box">
-          <img src="assets/jw_logo.png" alt="JW Logistics 공식 CI">
+          <img src="assets/jw_logo_2.png" alt="JW Logistics 공식 CI" data-logo-img>
+          <span class="logo-fallback" data-logo-fallback style="display:none; font-size: 1.5rem;">
+            <span class="jw-mark">JW</span>
+            <span class="jw-sub">Logistics</span>
+          </span>
           <span class="ci-symbol-caption">도로 라인이 결합된 J·W 이니셜 심볼</span>
         </div>
 
@@ -225,22 +260,10 @@
           </ul>
         </div>
         <div class="biz-metrics-box">
-          <div class="biz-metric-row">
-            <span>운영 캠프</span>
-            <strong>총 18개</strong>
-          </div>
-          <div class="biz-metric-row">
-            <span>운영 노선</span>
-            <strong>256개 노선</strong>
-          </div>
-          <div class="biz-metric-row">
-            <span>운영 차량</span>
-            <strong>약 250대</strong>
-          </div>
-          <div class="biz-metric-row">
-            <span>월 매출 규모</span>
-            <strong>16.0억원</strong>
-          </div>
+          <div class="biz-metric-row"><span>운영 캠프</span><strong>총 18개</strong></div>
+          <div class="biz-metric-row"><span>운영 노선</span><strong>256개 노선</strong></div>
+          <div class="biz-metric-row"><span>운영 차량</span><strong>약 250대</strong></div>
+          <div class="biz-metric-row"><span>월 매출 규모</span><strong>16.0억원</strong></div>
         </div>
       </div>
 
@@ -258,22 +281,10 @@
           </ul>
         </div>
         <div class="biz-metrics-box">
-          <div class="biz-metric-row">
-            <span>운영 지역</span>
-            <strong>대만 타이중</strong>
-          </div>
-          <div class="biz-metric-row">
-            <span>총 운영 캠프</span>
-            <strong>7개 (직영 2)</strong>
-          </div>
-          <div class="biz-metric-row">
-            <span>운영 차량</span>
-            <strong>총 60대</strong>
-          </div>
-          <div class="biz-metric-row">
-            <span>월 매출 규모</span>
-            <strong>5.0억원</strong>
-          </div>
+          <div class="biz-metric-row"><span>운영 지역</span><strong>대만 타이중</strong></div>
+          <div class="biz-metric-row"><span>총 운영 캠프</span><strong>7개 (직영 2)</strong></div>
+          <div class="biz-metric-row"><span>운영 차량</span><strong>총 60대</strong></div>
+          <div class="biz-metric-row"><span>월 매출 규모</span><strong>5.0억원</strong></div>
         </div>
       </div>
 
@@ -291,22 +302,10 @@
           </ul>
         </div>
         <div class="biz-metrics-box">
-          <div class="biz-metric-row">
-            <span>운영 권역</span>
-            <strong>충청 · 경기 · 강원</strong>
-          </div>
-          <div class="biz-metric-row">
-            <span>전체 차량</span>
-            <strong>총 50대</strong>
-          </div>
-          <div class="biz-metric-row">
-            <span>자체 냉동탑차</span>
-            <strong>33대 보유</strong>
-          </div>
-          <div class="biz-metric-row">
-            <span>월 매출 규모</span>
-            <strong>2.6억원</strong>
-          </div>
+          <div class="biz-metric-row"><span>운영 권역</span><strong>충청 · 경기 · 강원</strong></div>
+          <div class="biz-metric-row"><span>전체 차량</span><strong>총 50대</strong></div>
+          <div class="biz-metric-row"><span>자체 냉동탑차</span><strong>33대 보유</strong></div>
+          <div class="biz-metric-row"><span>월 매출 규모</span><strong>2.6억원</strong></div>
         </div>
       </div>
 
@@ -324,22 +323,10 @@
           </ul>
         </div>
         <div class="biz-metrics-box">
-          <div class="biz-metric-row">
-            <span>운영 권역</span>
-            <strong>인천 · 서경기</strong>
-          </div>
-          <div class="biz-metric-row">
-            <span>운영 차량</span>
-            <strong>총 30대</strong>
-          </div>
-          <div class="biz-metric-row">
-            <span>운영 방식</span>
-            <strong>주선 · 직영 연계</strong>
-          </div>
-          <div class="biz-metric-row">
-            <span>월 매출 규모</span>
-            <strong>1.0억원</strong>
-          </div>
+          <div class="biz-metric-row"><span>운영 권역</span><strong>인천 · 서경기</strong></div>
+          <div class="biz-metric-row"><span>운영 차량</span><strong>총 30대</strong></div>
+          <div class="biz-metric-row"><span>운영 방식</span><strong>주선 · 직영 연계</strong></div>
+          <div class="biz-metric-row"><span>월 매출 규모</span><strong>1.0억원</strong></div>
         </div>
       </div>
     </div>
@@ -420,7 +407,7 @@
     </div>
   </section>
 
-  <!-- Bright Revenue & Vision Section -->
+  <!-- Revenue & Vision Section -->
   <section class="section" id="revenue">
     <div class="container">
       <div class="section-header reveal">
@@ -443,31 +430,11 @@
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>쿠팡 퀵플렉스</td>
-                <td class="num">16.0억원</td>
-                <td class="num">192.0억원</td>
-              </tr>
-              <tr>
-                <td>쿠팡 대만 물류</td>
-                <td class="num">5.0억원</td>
-                <td class="num">60.0억원</td>
-              </tr>
-              <tr>
-                <td>콜드체인 운송 사업</td>
-                <td class="num">2.6억원</td>
-                <td class="num">31.2억원</td>
-              </tr>
-              <tr>
-                <td>마켓컬리 지원</td>
-                <td class="num">1.0억원</td>
-                <td class="num">12.0억원</td>
-              </tr>
-              <tr class="total">
-                <td>TOTAL</td>
-                <td class="num">24.6억원</td>
-                <td class="num">295.2억원</td>
-              </tr>
+              <tr><td>쿠팡 퀵플렉스</td><td class="num">16.0억원</td><td class="num">192.0억원</td></tr>
+              <tr><td>쿠팡 대만 물류</td><td class="num">5.0억원</td><td class="num">60.0억원</td></tr>
+              <tr><td>콜드체인 운송 사업</td><td class="num">2.6억원</td><td class="num">31.2억원</td></tr>
+              <tr><td>마켓컬리 지원</td><td class="num">1.0억원</td><td class="num">12.0억원</td></tr>
+              <tr class="total"><td>TOTAL</td><td class="num">24.6억원</td><td class="num">295.2억원</td></tr>
             </tbody>
           </table>
         </div>
@@ -476,40 +443,20 @@
           <h3>부문별 매출 비중</h3>
           <div class="bar-list">
             <div>
-              <div class="bar-item-head">
-                <span>쿠팡 퀵플렉스</span>
-                <strong>65.0%</strong>
-              </div>
-              <div class="bar-track">
-                <div class="bar-fill" data-width="65%"></div>
-              </div>
+              <div class="bar-item-head"><span>쿠팡 퀵플렉스</span><strong>65.0%</strong></div>
+              <div class="bar-track"><div class="bar-fill" data-width="65%"></div></div>
             </div>
             <div>
-              <div class="bar-item-head">
-                <span>쿠팡 대만 물류</span>
-                <strong>20.3%</strong>
-              </div>
-              <div class="bar-track">
-                <div class="bar-fill" data-width="20.3%"></div>
-              </div>
+              <div class="bar-item-head"><span>쿠팡 대만 물류</span><strong>20.3%</strong></div>
+              <div class="bar-track"><div class="bar-fill" data-width="20.3%"></div></div>
             </div>
             <div>
-              <div class="bar-item-head">
-                <span>콜드체인 운송 사업</span>
-                <strong>10.6%</strong>
-              </div>
-              <div class="bar-track">
-                <div class="bar-fill" data-width="10.6%"></div>
-              </div>
+              <div class="bar-item-head"><span>콜드체인 운송 사업</span><strong>10.6%</strong></div>
+              <div class="bar-track"><div class="bar-fill" data-width="10.6%"></div></div>
             </div>
             <div>
-              <div class="bar-item-head">
-                <span>마켓컬리 지원</span>
-                <strong>4.1%</strong>
-              </div>
-              <div class="bar-track">
-                <div class="bar-fill" data-width="4.1%"></div>
-              </div>
+              <div class="bar-item-head"><span>마켓컬리 지원</span><strong>4.1%</strong></div>
+              <div class="bar-track"><div class="bar-fill" data-width="4.1%"></div></div>
             </div>
           </div>
         </div>
@@ -670,16 +617,13 @@
             <button type="submit" class="btn btn-primary form-submit">
               문의 접수하기 <i class="fa-solid fa-paper-plane"></i>
             </button>
-            <p class="form-helper-note">
-             <!-- * 접수 버튼을 누르시면 <strong>EmailJS</strong>를 통해 <strong>policebot@naver.com</strong>으로 문의 메일이 자동 발송됩니다. (<code>web/script.js</code>에 본인 키 입력 필요) --> 
-            </p>
           </form>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Bright Footer -->
+  <!-- Footer -->
   <footer class="site-footer">
     <div class="container">
       <div class="footer-top">
@@ -729,7 +673,10 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- EmailJS SDK -->
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
-  <script src="script.js"></script>
+  <!-- Separated Main & 3D Script -->
+  <script type="module" src="script.js"></script>
 </body>
 </html>
